@@ -1,4 +1,9 @@
-> **Note**: The current app version is v7.19.15 on beta-admin (Code Complete ~9:45 PM ET; Duane approved test + production in chat t449u).
+> **Note**: The current app version is v7.19.16 (LOCAL ONLY, Code Complete ~1:54 PM ET 2026-11-30; not staged or deployed; production remains v7.19.15).
+
+## [2026-11-30] - v7.19.16 Teachers Quorum sees Lessons and Activities (LOCAL ONLY, Code Complete ~1:54 PM ET; not staged or deployed; production v7.19.15)
+- **CHU-26 (Duane t773u):** Teachers Quorum leaders in Youth Admin (`userRole === 'Teachers'`) can see and open both **Lessons** and **Activities**. Previously `setupRBAC` in `public/admin/admin-app.js` (L1406-1414) hid the Activities tab and auto-opened Lessons only. Birthdays stays hidden for this role (unchanged; not requested). Default landing tab is still Lessons.
+- Firestore rules: no change. `Teachers_events` writes already allow any signed-in leader session via `bwContentEditor()` (live ruleset 9f407599). A rules draft was not needed.
+- **Global Version Sync** `v7.19.16` (`cfm-config.js`, templates, footers, `?v=`, CSS). Backup `.bw_youth_7.19.16_20261130/` (SHA256SUMS.txt). Built in worktree `zzWeb/BW_Youth_wt_71916` from origin/main `a2058f4`.
 
 ## [2026-11-24] - LIVE firestore.rules phase 4 (other_names + change_requests close)
 - Youth hub version unchanged (still v7.19.15). `firestore.rules` (sha256 dce95130) deployed `--only firestore:rules` at 3:13:04 PM ET (Duane t478u). Released ruleset fdef1057-c66e-45c4-89c6-681f5f0fe8ea. Rollback: `BW_Platform/prod-rules/firestore.rules.prelive-phase4-20261124` (b918092e).
