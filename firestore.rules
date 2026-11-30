@@ -1,4 +1,9 @@
 rules_version = '2';
+// DRAFT 2026-11-29 (Chuck, Bish 1.3.32 clerk hand-off + basic password access) - NOT DEPLOYED. Base: live BW_Youth/firestore.rules (sha256 0519e459, ruleset 81bae340).
+// Changes: (1) cpUser() becomes a cheap seat check (no 14-format phone rebuild), so every Callings Planner write fits the 1000-expression limit for SMS sessions; it also accepts a personal-password
+// session (uid pw_<leaderId>, claim pw=1, minted by passkeyApi /password/login) for an active RC2-RC6 leader. (2) cpStrongUser() = same without the password branch; Comm contacts (callings_meta/comm_groups_v1) need it.
+// (3) members/households (names-only directory the planner needs) are also readable by cpUser(). Everything else a password session could not do before stays denied.
+// Deploying this is a LIVE production change for every hub.
 // DRAFT 2026-11-26 (Chuck, shared-rules hardening steps 1, 2 and 4; Duane approved 3:39 PM ET) - NOT DEPLOYED. Base: live BW_Youth/firestore.rules (sha256 b2f7ee18, ruleset b01770b2, live 3:28:52 PM ET).
 // Changes: (1) the 12 Youth calendar/lesson collections and Ward_events (incl. subcollections): public read stays, writes need bwContentEditor() (leader session or BW_Platform admin).
 // (4) mail: create only in the shape the auction pages send (hasOnly to/replyTo/message{subject,html}, one recipient string, size caps); read/update/delete unchanged.
@@ -259,6 +264,7 @@ service cloud.firestore {
     // {sub=**} also matches the parent doc itself (zero segments), so the deny is repeated there.
     match /households/{householdId} {
       allow read: if request.auth != null && bwContentEditor();
+      allow read: if cpUser(); // 1.3.32: the planner shows member names (names-only directory)
       allow write: if false;
       match /{sub=**} {
         allow read: if request.auth != null && bwContentEditor();
@@ -267,6 +273,7 @@ service cloud.firestore {
     }
     match /members/{memberId} {
       allow read: if request.auth != null && bwContentEditor();
+      allow read: if cpUser(); // 1.3.32: the planner shows member names (names-only directory)
       allow write: if false;
       match /{sub=**} {
         allow read: if request.auth != null && bwContentEditor();
@@ -284,24 +291,8 @@ service cloud.firestore {
     }
     match /change_requests/{requestId} {
       allow read: if request.auth != null && bwContentEditor();
-      allow create: if request.auth != null && bwContentEditor()
-        && request.resource.data.keys().hasOnly(['targetType', 'targetId', 'proposedChange', 'requesterUid', 'requesterName', 'requesterEmail', 'createdAt', 'status'])
-        && request.resource.data.keys().hasAll(['targetType', 'targetId', 'proposedChange', 'requesterUid', 'createdAt', 'status'])
-        && request.resource.data.targetType in ['household', 'member']
-        && request.resource.data.targetId is string && request.resource.data.targetId.matches('^(H[0-9]{4}|M[0-9]{5})$')
-        && request.resource.data.proposedChange is string && request.resource.data.proposedChange.size() > 0 && request.resource.data.proposedChange.size() <= 2000
-        && request.resource.data.requesterUid == request.auth.uid
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.status == 'open'
-        && (!request.resource.data.keys().hasAny(['requesterEmail']) || (request.resource.data.requesterEmail is string && request.resource.data.requesterEmail.size() < 200));
-      allow update: if request.auth != null && bwCanCloseChangeRequest()
-        && resource.data.status == 'open'
-        && request.resource.data.status in ['done_lcr', 'declined']
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'resolutionNote', 'resolvedBy', 'resolvedAt'])
-        && request.resource.data.resolvedBy == request.auth.uid;
-      // Callings Planner hand-off (draft 2026-11-25): same Clerk flow + email, created with its packet in one batch.
-      allow create: if request.auth != null && cpUser()
-        && request.resource.data.keys().hasOnly(['targetType', 'targetId', 'proposedChange', 'requesterUid', 'requesterName', 'requesterEmail', 'createdAt', 'status', 'handoff', 'packetId', 'setApart', 'handoffKind', 'mailSubject'])
+      // Callings Planner hand-off (draft 2026-11-25; 1.3.32: placed before the generic create, cheap checks first and the seat check last, to keep headroom under the 1000-expression limit): same Clerk flow + email, created with its packet in one batch.
+      allow create: if request.resource.data.keys().hasOnly(['targetType', 'targetId', 'proposedChange', 'requesterUid', 'requesterName', 'requesterEmail', 'createdAt', 'status', 'handoff', 'packetId', 'setApart', 'handoffKind', 'mailSubject'])
         && request.resource.data.keys().hasAll(['targetType', 'targetId', 'proposedChange', 'requesterUid', 'createdAt', 'status', 'handoff', 'packetId', 'setApart', 'handoffKind', 'mailSubject'])
         && request.resource.data.handoff == 'callings'
         // 1.3.1: calls and releases both hand off; kind and subject follow the recommendation type; set apart is N/A (null) for releases.
@@ -317,7 +308,23 @@ service cloud.firestore {
         && request.resource.data.status == 'open'
         && (!request.resource.data.keys().hasAny(['requesterEmail']) || (request.resource.data.requesterEmail is string && request.resource.data.requesterEmail.size() < 200))
         && request.resource.data.packetId is string
-        && getAfter(cpPath('callings_clerk_packets', request.resource.data.packetId)).data.changeRequestId == requestId;
+        && getAfter(cpPath('callings_clerk_packets', request.resource.data.packetId)).data.changeRequestId == requestId
+        && cpUser();
+      allow create: if request.auth != null && bwContentEditor()
+        && request.resource.data.keys().hasOnly(['targetType', 'targetId', 'proposedChange', 'requesterUid', 'requesterName', 'requesterEmail', 'createdAt', 'status'])
+        && request.resource.data.keys().hasAll(['targetType', 'targetId', 'proposedChange', 'requesterUid', 'createdAt', 'status'])
+        && request.resource.data.targetType in ['household', 'member']
+        && request.resource.data.targetId is string && request.resource.data.targetId.matches('^(H[0-9]{4}|M[0-9]{5})$')
+        && request.resource.data.proposedChange is string && request.resource.data.proposedChange.size() > 0 && request.resource.data.proposedChange.size() <= 2000
+        && request.resource.data.requesterUid == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.status == 'open'
+        && (!request.resource.data.keys().hasAny(['requesterEmail']) || (request.resource.data.requesterEmail is string && request.resource.data.requesterEmail.size() < 200));
+      allow update: if request.auth != null && bwCanCloseChangeRequest()
+        && resource.data.status == 'open'
+        && request.resource.data.status in ['done_lcr', 'declined']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'resolutionNote', 'resolvedBy', 'resolvedAt'])
+        && request.resource.data.resolvedBy == request.auth.uid;
       // Set-apart checkbox on a hand-off (the Clerk, or anyone in the General Bishopric).
       allow update: if request.auth != null && (bwCanCloseChangeRequest() || cpUser())
         && resource.data.get('handoff', '') == 'callings' && resource.data.get('handoffKind', '') == 'call'
@@ -362,11 +369,21 @@ service cloud.firestore {
     // Session must be a leader session (passkey, or SMS bound via leader_sessions). No role fallback,
     // no platform-admin claim, no org leaders, no Music Coordinator.
     function cpSeats() { return ['RC2', 'RC3', 'RC4', 'RC5', 'RC6']; }
-    function cpUser() {
-      return request.auth != null && bwLeaderSession()
-        && bwSessionLeaderData().get('rcCodes', []) is list
-        && bwSessionLeaderData().get('rcCodes', []).hasAny(cpSeats());
+    // 1.3.32: ONE cheap check for every planner rule. The seat comes from the signed-in leader's ward_leaders record (active, rcCodes has RC2-RC6):
+    //   passkey: custom token, uid = ward_leaders doc id;
+    //   text code: phone session bound to that leader by leader_sessions (the bind rule verified the number when it was created);
+    //   personal password (basic access): custom token from passkeyApi /password/login, uid = 'pw_' + leaderId, claim pw = 1 (only the server can mint it).
+    // strong = true refuses the password branch (advanced data: Comm contacts). 'let' keeps the expression count low (limit 1000 per request).
+    function cpSeatOk(strong) {
+      let prov = bwProvider();
+      let pw = prov == 'custom' && request.auth.token.get('pw', 0) == 1 && request.auth.uid.matches('^pw_.+');
+      let lid = pw ? request.auth.uid[3:] : (prov == 'custom' ? request.auth.uid : get(bwSessionPath()).data.get('leaderId', '_none_'));
+      let ld = get(bwLeaderPath(lid)).data;
+      return request.auth != null && (prov == 'custom' || prov == 'phone') && (!strong || !pw) && bwActive(ld)
+        && ld.get('rcCodes', []) is list && ld.get('rcCodes', []).hasAny(cpSeats());
     }
+    function cpUser() { return cpSeatOk(false); }
+    function cpStrongUser() { return cpSeatOk(true); }
     function cpPath(col, id) { return /databases/$(database)/documents/$(col)/$(id); }
     function cpDate(v) { return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
     function cpRosterId(v) { return v is string && v.matches('^[a-z][a-z0-9_]{1,40}$'); }
@@ -398,7 +415,8 @@ service cloud.firestore {
 
     // Read-only imported snapshot + current pointer. Only the offline upload script (admin) writes.
     match /callings_meta/{id} {
-      allow read: if cpUser();
+      // 1.3.32: the Comm contacts doc (phones/emails) needs a passkey or text-code session; the import pointer is basic planner data.
+      allow read: if id == 'comm_groups_v1' ? cpStrongUser() : cpUser();
       allow write: if false;
     }
     match /callings_imports/{importId} {
@@ -470,6 +488,12 @@ service cloud.firestore {
         && request.resource.data.scenarioId is string && exists(cpPath('callings_scenarios', request.resource.data.scenarioId))
         && request.resource.data.status == 'open' && request.resource.data.step == 0
         && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time;
+      // clerk hand-off (1.3.32: own allow, evaluated first, cheap checks first and the seat check last): only after step 4, in the same batch as callings_clerk_packets/{rid}
+      allow update: if resource.data.status == 'open' && resource.data.step == 4 && request.resource.data.status == 'awaiting_confirmation'
+        && cpOnly(['status', 'clerkPacketId', 'clerkHandoffAt', 'updatedAt', 'updatedBy'])
+        && request.resource.data.clerkPacketId == rid && request.resource.data.clerkHandoffAt == request.time
+        && cpStamped() && existsAfter(cpPath('callings_clerk_packets', rid))
+        && cpUser();
       allow update: if cpUser() && cpStamped() && (
         // 1) the bishop and both counselors unanimously agree
         (resource.data.status == 'open' && resource.data.step == 0 && request.resource.data.step == 1
@@ -504,11 +528,6 @@ service cloud.firestore {
         || (resource.data.status == 'open' && request.resource.data.status == 'open' && request.resource.data.step == resource.data.step
           && cpOnly(['agreedAt', 'extendedAt', 'extenderId', 'acceptedAt', 'pulpitAt', 'conductorId', 'parentApprovalAt', 'updatedAt', 'updatedBy'])
           && cpRecCorrectionOk())
-        // clerk hand-off: only after step 4, in the same batch as callings_clerk_packets/{rid}
-        || (resource.data.status == 'open' && resource.data.step == 4 && request.resource.data.status == 'awaiting_confirmation'
-          && cpOnly(['status', 'clerkPacketId', 'clerkHandoffAt', 'updatedAt', 'updatedBy'])
-          && request.resource.data.clerkPacketId == rid && request.resource.data.clerkHandoffAt == request.time
-          && existsAfter(cpPath('callings_clerk_packets', rid)))
         // archive: finished, or abandoned while open (1.3.15: also at step 4, before the hand-off)
         || ((resource.data.status in ['declined', 'confirmed', 'diverged'] || resource.data.status == 'open')
           && request.resource.data.status == 'archived'
@@ -520,8 +539,7 @@ service cloud.firestore {
     // Confirmed / diverged is recorded on the recommendation by the next import (upload script).
     match /callings_clerk_packets/{rid} {
       allow read: if cpUser();
-      allow create: if cpUser()
-        && request.resource.data.keys().hasOnly(['recommendationId', 'generatedAt', 'generatedBy', 'payload', 'changeRequestId', 'status'])
+      allow create: if request.resource.data.keys().hasOnly(['recommendationId', 'generatedAt', 'generatedBy', 'payload', 'changeRequestId', 'status'])
         && request.resource.data.recommendationId == rid
         && request.resource.data.generatedBy == request.auth.uid && request.resource.data.generatedAt == request.time
         && request.resource.data.status == 'ready' && request.resource.data.payload is map
@@ -529,7 +547,8 @@ service cloud.firestore {
         && get(cpPath('callings_recommendations', rid)).data.status == 'open'
         && get(cpPath('callings_recommendations', rid)).data.step == 4
         && getAfter(cpPath('callings_recommendations', rid)).data.status == 'awaiting_confirmation'
-        && existsAfter(cpPath('change_requests', request.resource.data.changeRequestId));
+        && existsAfter(cpPath('change_requests', request.resource.data.changeRequestId))
+        && cpUser();
       allow update, delete: if false;
     }
     // Temporary and custom assignments (Bish 1.3.13). NOT LCR callings.
