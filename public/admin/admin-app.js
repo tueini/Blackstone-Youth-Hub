@@ -3,7 +3,7 @@
         import { getFirestore, collection, getDocs, setDoc, doc, deleteDoc, getDoc, writeBatch, query, where, onSnapshot, orderBy, addDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
         import { getAuth, RecaptchaVerifier, signInWithPhoneNumber, signInWithCustomToken, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
         import { GOOGLE_API_KEY, GOOGLE_CLIENT_ID, GOOGLE_APP_ID } from "/js/config.js";
-        import { enrollCloudPasskey, loginWithCloudPasskey, PASSKEY_SIGNIN_REQUIRED_MSG } from "/js/passkey-client.js?v=7.19.16";
+        import { enrollCloudPasskey, loginWithCloudPasskey, PASSKEY_SIGNIN_REQUIRED_MSG } from "/js/passkey-client.js?v=7.19.17";
 
         let ORGANIZATION_NAME = 'Combined';
         let isCombinedPage = ORGANIZATION_NAME.toLowerCase() === 'combined';
@@ -1403,7 +1403,7 @@ window.setupRBAC = function() {
         const st = document.getElementById('settings-tab');
         if (st) st.classList.remove('hidden');
         
-        // Teachers Quorum leaders see Lessons and Activities (Duane t773u / CHU-26). Birthdays stay hidden.
+        // Teachers Quorum leaders see Lessons and Activities (Duane t773u / CHU-26). Birthdays stay hidden (t777u; also enforced in switchOrg).
         if (userRole === 'Teachers') {
             const activitiesTab = document.querySelector('[data-target="activities-section"]');
             if (activitiesTab) activitiesTab.classList.remove('hidden');
@@ -1521,7 +1521,12 @@ function switchOrg(org) {
         if (activitiesTab) activitiesTab.click();
     } else {
         if (lessonsTab) lessonsTab.classList.remove('hidden');
-        if (birthdaysTab) birthdaysTab.classList.remove('hidden');
+        // Teachers Quorum leaders do not see Birthdays (Duane t777u). setupRBAC hides it, but this
+        // path used to call classList.remove('hidden') and show the tab again.
+        if (birthdaysTab) {
+            if (window.currentUserRole === 'Teachers') birthdaysTab.classList.add('hidden');
+            else birthdaysTab.classList.remove('hidden');
+        }
     }
     
     ORGANIZATION_NAME = org;
