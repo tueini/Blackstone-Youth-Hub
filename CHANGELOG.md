@@ -1,4 +1,9 @@
-> **Note**: The current app version is v7.19.16 (LOCAL ONLY, Code Complete ~1:54 PM ET 2026-11-30; not staged or deployed; production remains v7.19.15).
+> **Note**: The current app version is v7.19.17 (LOCAL ONLY, Code Complete 3:01 PM ET 2026-11-30; not staged or deployed; production remains v7.19.15). v7.19.16 was staged to test.blackstoneward.org earlier today, then overwritten by Home 1.2.98 on the shared staging site.
+
+## [2026-11-30] - v7.19.17 Teachers Quorum does not see Birthdays (LOCAL ONLY, Code Complete 3:01 PM ET; not staged or deployed; production v7.19.15)
+- **Duane t777u ("Teachers should not see birthdays"):** `switchOrg()` in `public/admin/admin-app.js` no longer calls `birthdaysTab.classList.remove('hidden')` for the Teachers Quorum role. That line had undone `setupRBAC`, which already hid Birthdays. Birthdays now stays hidden for `window.currentUserRole === 'Teachers'` in both `setupRBAC` and `switchOrg`. Activities and Lessons stay visible; default tab is still Lessons. Admin and Priests are unchanged (including an Admin viewing the Teachers organization tab).
+- No firestore.rules change.
+- **Global Version Sync** `v7.19.17` (`cfm-config.js`, templates, footers, `?v=`, CSS). Backup `.bw_youth_7.19.17_20261130/` (SHA256SUMS.txt). Built in worktree `zzWeb/BW_Youth_wt_71917` from origin/main `3948bb8`.
 
 ## [2026-11-30] - v7.19.16 Teachers Quorum sees Lessons and Activities (LOCAL ONLY, Code Complete ~1:54 PM ET; not staged or deployed; production v7.19.15)
 - **CHU-26 (Duane t773u):** Teachers Quorum leaders in Youth Admin (`userRole === 'Teachers'`) can see and open both **Lessons** and **Activities**. Previously `setupRBAC` in `public/admin/admin-app.js` (L1406-1414) hid the Activities tab and auto-opened Lessons only. Birthdays stays hidden for this role (unchanged; not requested). Default landing tab is still Lessons.
