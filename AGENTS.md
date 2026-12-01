@@ -74,6 +74,7 @@ The agent will activate the `.agents/skills/production-release/` skill:
 3. **Gate 2 (Prompt to Deploy)**: The agent explicitly asks for approval to deploy to the live production site.
 4. **Execute Deploy**: Upon approval, run the production deploy from `zzWeb/BW_Youth` only: `cd /Users/dharris/Documents/0Church/Blackstone_Ward/zzWeb/BW_Youth && firebase deploy --only hosting:youth --project blackstoneward-b861c` (`youth.blackstoneward.org`).
    - **WARNING (2026-11-19)**: NEVER use `--public ../Website/public`. It publishes the stale legacy `Youth/Website` folder and rolls production back. NEVER deploy production from `BW_Website`, `Youth/Website-beta` or `Youth/Website`. NEVER run `firebase deploy` without `--only hosting:<target>`, because a bare deploy also pushes Firestore rules and Functions to the shared `blackstoneward-b861c` project.
+   - **config.js (7.19.18):** `public/js/config.js` is gitignored and required for Youth Admin. Hosting deploys run `scripts/ensure-youth-config.sh` as a Firebase predeploy hook (it copies the file into the deploy tree if missing; it never prints the file contents). Never commit `config.js`. To point at a specific copy, set `YOUTH_CONFIG_JS`.
 
 
 ## Placeholder / Hint Text Consistency (standing rule, Duane, 2026-11-23 12:13 AM ET)

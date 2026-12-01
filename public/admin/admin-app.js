@@ -3,7 +3,7 @@
         import { getFirestore, collection, getDocs, setDoc, doc, deleteDoc, getDoc, writeBatch, query, where, onSnapshot, orderBy, addDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
         import { getAuth, RecaptchaVerifier, signInWithPhoneNumber, signInWithCustomToken, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
         import { GOOGLE_API_KEY, GOOGLE_CLIENT_ID, GOOGLE_APP_ID } from "/js/config.js";
-        import { enrollCloudPasskey, loginWithCloudPasskey, PASSKEY_SIGNIN_REQUIRED_MSG } from "/js/passkey-client.js?v=7.19.17";
+        import { enrollCloudPasskey, loginWithCloudPasskey, PASSKEY_SIGNIN_REQUIRED_MSG } from "/js/passkey-client.js?v=7.19.18";
 
         let ORGANIZATION_NAME = 'Combined';
         let isCombinedPage = ORGANIZATION_NAME.toLowerCase() === 'combined';
