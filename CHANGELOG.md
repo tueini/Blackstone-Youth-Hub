@@ -1,5 +1,11 @@
 > **Note**: The current app version is v7.19.18 (PRODUCTION 10:43:00 PM ET 2026-11-30 on youth.blackstoneward.org). Previous production is v7.19.17.
 
+## [2026-11-30] - Docs: Release Order and BW_Youth workspace wording in AGENTS.md and production-release skill (no version bump; not deployed; Duane t787u "merge to main")
+- Merged the preserved local `AGENTS.md` and `.agents/skills/production-release/SKILL.md` wording onto main: `zzWeb/BW_Youth` is the development and production workspace; the old `Website/` sync step is retired; Phase 2 uses `gh` for the PR; locked Release Order (2026-11-27) and Merging to main (2026-11-28) are included.
+- Kept main's 7.19.18 `config.js` predeploy-hook documentation in both files (`scripts/ensure-youth-config.sh`; never commit `config.js`; never print contents; set `YOUTH_CONFIG_JS` to choose the source).
+- Docs only. No code, version, hosting, functions, or rules change. Youth production remains 7.19.18.
+
+
 ## [2026-11-30] - v7.19.18 Favicon and config.js predeploy hook (PRODUCTION 10:43:00 PM ET on youth.blackstoneward.org; Duane t785u "push to live")
 - **CHU-28 item 1 (Duane t783u):** Add a Youth favicon so the homepage no longer 404s `/favicon.ico`. `public/favicon.ico` is generated from the existing `public/assets/ward-logo.png` (the same asset already used as the icon on `public/404.html`; no new artwork). Every public HTML page now has `<link rel="icon" href="/assets/ward-logo.png" type="image/png">`.
 - **CHU-28 item 7:** `scripts/ensure-youth-config.sh` plus a Firebase `predeploy` hook on the `staging` and `youth` hosting targets copies gitignored `public/js/config.js` into the deploy tree if it is missing. The script never prints the file contents and the file is not committed. Set `YOUTH_CONFIG_JS` to choose a source copy. Documented in `AGENTS.md` and `.agents/skills/production-release/SKILL.md`.

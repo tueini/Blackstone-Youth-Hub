@@ -1,72 +1,47 @@
 ---
 name: production-release
 description: >-
-  Two-stage approval workflow triggered after merging website-beta changes to GitHub main.
-  Use this skill whenever the user reports: "merge completed", "merge done", "PR done", "PR completed",
-  "PR merged", "merged to main", or asks to synchronize local production files and deploy to the Firebase production site.
+  Production deploy workflow for the Youth Hub, used after Duane separately
+  approves production (staging approval is not enough). Use this skill when
+  the user approves a production deploy of youth.blackstoneward.org, or reports
+  a merge to main and asks to deploy production.
 ---
 
-# Production Release: Local Website Sync & Production Deploy
+# Production Release: Youth Hub Production Deploy
 
-This skill manages the safe, staged synchronization of the production `Website/` repository and subsequent deployment to the live Firebase production site (`youth.blackstoneward.org`).
+This skill deploys the Youth Hub to the live Firebase production site (`youth.blackstoneward.org`) from `zzWeb/BW_Youth` only, after a separate production approval. It follows "Release Order (locked, Duane 2026-11-27)" in AGENTS.md.
+
+The old "sync local `Website/` from `origin/main`" step is retired. Canonical production files live in `zzWeb/BW_Youth`. Do not pull into or deploy from `Youth/Website`, `Youth/Website-beta`, or `zzWeb/BW_Website`.
 
 ## Trigger Conditions
 Activate this skill whenever:
-- The user reports any of: *"merge completed"*, *"merge done"*, *"PR done"*, *"PR completed"*, *"PR merged"*, *"Merged to main"*, or *"Completed the merge of website-beta files to GitHub"*.
-- The user asks to sync the production repository or deploy to production after completing Phase 3 of the Air Gap protocol.
+- Duane separately approves a Youth production deploy (after staging has already been approved and pushed per Release Order).
+- The user reports any of: *"merge completed"*, *"merge done"*, *"PR done"*, *"PR completed"*, *"PR merged"*, *"Merged to main"*, and asks to deploy production.
+- The user asks to deploy Youth to production.
+
+A staging approval ("Approved" or "looks good") is not production approval.
 
 ---
 
-## Stage 1: Approval Gate — Sync Local `Website` Repository
+## Approval Gate — Deploy to Firebase Production Site
 
 ### 1. Prompt for Approval
-**NEVER** automatically update the local `Website` directory without explicit user approval.
-Prompt the user using `ask_question` or a clear conversational prompt:
-
-> *"GitHub merge to `main` is complete. Would you like me to update the local `Website` repository from `origin/main`?"*
-
-Stop and await the user's response. Do NOT execute any git sync commands until the user replies with affirmative approval (e.g., "Approved", "Yes", "Proceed", or selecting the approved option).
-
-### 2. Execution (Upon Approval)
-Once approved:
-1. Fetch latest changes from the remote:
-   ```bash
-   git fetch origin
-   ```
-2. Set upstream tracking if needed and fast-forward merge `origin/main` in the local sibling `Website/` directory:
-   ```bash
-   git -C ../Website branch --set-upstream-to=origin/main main && git -C ../Website merge origin/main
-   ```
-3. Synchronize the local `main` branch pointer in `Website-beta` as well:
-   ```bash
-   git branch -f main origin/main
-   ```
-4. Verify the state in `Website/`:
-   ```bash
-   git -C ../Website status && git -C ../Website log -n 1
-   ```
-5. Report the fast-forward commit hash, updated files, and branch status cleanly to the user.
-
----
-
-## Stage 2: Approval Gate — Deploy to Firebase Production Site
-
-### 1. Prompt for Approval
-**NEVER** deploy to production automatically immediately after syncing.
+**NEVER** deploy to production automatically after a staging approval, a GitHub push, or a merge to main.
 Prompt the user for a separate, explicit approval:
 
-> *"Local `Website` is now up to date with `main` at commit `[commit-hash]`. Would you like me to deploy to the Firebase production site (`youth.blackstoneward.org` / `hosting:youth`)?"*
+> *"Staging is approved and on GitHub. Would you like me to deploy to the Firebase production site (`youth.blackstoneward.org` / `hosting:youth`) from `zzWeb/BW_Youth`?"*
 
-Stop and await the user's explicit reply.
+Stop and await the user's explicit reply. Do not treat a staging approval as production approval.
 
 ### 2. Execution (Upon Approval)
 Once approved:
-1. Deploy specifically to the production hosting target (`youth`) referencing the production `public` directory:
+1. In `zzWeb/BW_Youth`, automatically check that `git status` is clean and that local HEAD matches the pushed remote. If either check fails, push first or stop and tell Duane. Never deploy production code that isn't on GitHub.
+2. Deploy from `zzWeb/BW_Youth` only:
    ```bash
    cd /Users/dharris/Documents/0Church/Blackstone_Ward/zzWeb/BW_Youth && firebase deploy --only hosting:youth --project blackstoneward-b861c
    ```
-   **WARNING**: Never add `--public ../Website/public` (stale legacy folder, rolls production back) and never deploy without `--only hosting:youth`. A Firebase predeploy hook (`scripts/ensure-youth-config.sh`) copies gitignored `public/js/config.js` into the deploy tree if it is missing; it never prints the file contents. Never commit `config.js`. Set `YOUTH_CONFIG_JS` to choose the source copy.
-2. Verify output confirms:
+   **WARNING (2026-11-19)**: NEVER use `--public ../Website/public`. It publishes the stale legacy `Youth/Website` folder and rolls production back. NEVER deploy production from `BW_Website`, `Youth/Website-beta` or `Youth/Website`. NEVER run `firebase deploy` without `--only hosting:<target>`, because a bare deploy also pushes Firestore rules and Functions to the shared `blackstoneward-b861c` project. A Firebase predeploy hook (`scripts/ensure-youth-config.sh`) copies gitignored `public/js/config.js` into the deploy tree if it is missing; it never prints the file contents. Never commit `config.js`. Set `YOUTH_CONFIG_JS` to choose the source copy.
+3. Verify output confirms:
    - `✔ Deploy complete!`
    - Target is `youth-blackstoneward` (associated with `youth.blackstoneward.org`).
-3. Report completion and remind the user to perform any live smoke test checks on the production URL (`https://youth.blackstoneward.org`).
+4. Report completion and remind the user to perform any live smoke test checks on the production URL (`https://youth.blackstoneward.org`).

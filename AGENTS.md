@@ -14,7 +14,8 @@ These standing rules govern all agent operations in this repository.
 - **Documentation**: Every completed mission must conclude with updates to `PROJECT_STATE.md` and `CHANGELOG.md` reflecting the new version number and detailing the specific changes made.
 
 ## 3. Beta-First Execution
-- **Beta Isolation**: ALL new features, bug fixes, and architectural changes MUST be executed in the `Website-beta/` workspace and deployed to `test.blackstoneward.org` first. Direct production edits are strictly forbidden.
+- **Development Workspace**: This Youth Hub project is developed in `zzWeb/BW_Youth/` (this folder). Do not work in or deploy from `Youth/Website-beta`, `Youth/Website`, or `zzWeb/BW_Website`.
+- **Beta-First Deployment**: All new features, bug fixes, and architectural changes must be deployed to `test.blackstoneward.org` (`firebase deploy --only hosting:staging --project blackstoneward-b861c`) first, after the approval checkpoint below. Production deployment requires separate explicit approval (see Release Order). Direct production edits are strictly forbidden.
 
 ## 4. Code First, Deploy Second (Approval Gate)
 - **No Local Bot Verification**: Do not launch local servers (`python3 -m http.server`, etc.) or utilize a headless browser subagent to verify work unless explicitly commanded.
@@ -61,21 +62,42 @@ git push origin beta-admin
 ```
 No manual PAT tokens or external terminal commands are required from the human operator.
 
-### Phase 2: The Cloud Merge (GitHub.com)
-1. Log in to GitHub.com (or use `gh pr create`).
-2. Navigate to the repository and open a **Pull Request** to merge the newly pushed branch (e.g., `beta-admin`) into `main`.
-3. Review the code diff visually, then click **Merge pull request**.
+**Release Order governs push timing**: The "Release Order (locked, Duane 2026-11-27)" section below governs when a push happens. When Duane approves staging ("Approved" or "looks good"), that approval also covers committing and pushing to GitHub — commit and push right away, with no extra prompt. Do not wait for a separate "push" instruction. The safety rules in this section (authenticated `gh` push to the hub's existing remote and branch) still apply.
 
-### Phase 4: Local Website Sync & Production Deploy (Two-Stage Approval Gate)
-After completing the Cloud Merge, inform the AG Agent with any of: *"merge completed"*, *"merge done"*, *"PR done"*, *"PR completed"*, or *"Merged to main"*.
-The agent will activate the `.agents/skills/production-release/` skill:
-1. **Gate 1 (Prompt to Sync)**: The agent explicitly asks for approval to update the local `Website/` repository from `origin/main`.
-2. **Execute Sync**: Upon approval, pulls latest `main` into local `Website/` and aligns branch pointers.
-3. **Gate 2 (Prompt to Deploy)**: The agent explicitly asks for approval to deploy to the live production site.
-4. **Execute Deploy**: Upon approval, run the production deploy from `zzWeb/BW_Youth` only: `cd /Users/dharris/Documents/0Church/Blackstone_Ward/zzWeb/BW_Youth && firebase deploy --only hosting:youth --project blackstoneward-b861c` (`youth.blackstoneward.org`).
+### Phase 2: Pull Request (`gh`)
+Where this hub uses a branch plus PR flow (push `beta-admin`, PR into `main`):
+1. After the push in Phase 1, open or update the pull request yourself with `gh` (for example `gh pr create` or `gh pr view`).
+2. Do not wait on a separate merge step unless Duane asks.
+3. Production deploy still requires Duane's separate approval (Phase 4 / Release Order step 4). A merged PR is not production approval.
+
+### Phase 4: Production Deploy (separate approval)
+The old "sync local `Website/` from `origin/main`" step is retired. Canonical production files live in `zzWeb/BW_Youth`. Do not pull into or deploy from `Youth/Website`, `Youth/Website-beta`, or `zzWeb/BW_Website`.
+
+Production deploy happens only after Duane separately approves it, per Release Order. Do not treat a staging approval, a GitHub push, or a merge to `main` as production approval. The `.agents/skills/production-release/` skill covers this step.
+
+Before deploying, automatically check that `git status` is clean and that local HEAD matches the pushed remote. If either check fails, push first or stop and tell Duane. Never deploy production code that isn't on GitHub.
+
+Production command (from this folder only):
+`cd /Users/dharris/Documents/0Church/Blackstone_Ward/zzWeb/BW_Youth && firebase deploy --only hosting:youth --project blackstoneward-b861c` (`youth.blackstoneward.org`).
    - **WARNING (2026-11-19)**: NEVER use `--public ../Website/public`. It publishes the stale legacy `Youth/Website` folder and rolls production back. NEVER deploy production from `BW_Website`, `Youth/Website-beta` or `Youth/Website`. NEVER run `firebase deploy` without `--only hosting:<target>`, because a bare deploy also pushes Firestore rules and Functions to the shared `blackstoneward-b861c` project.
    - **config.js (7.19.18):** `public/js/config.js` is gitignored and required for Youth Admin. Hosting deploys run `scripts/ensure-youth-config.sh` as a Firebase predeploy hook (it copies the file into the deploy tree if missing; it never prints the file contents). Never commit `config.js`. To point at a specific copy, set `YOUTH_CONFIG_JS`.
 
+
+## Release Order (locked, Duane 2026-11-27)
+1. Work locally on the laptop, in the zzWeb/<hub> folder. Stop at "Code Complete. Awaiting deployment approval."
+2. Staging: after Duane approves, deploy with `--only hosting:staging` (one hub, version bump, CHANGELOG.md and PROJECT_STATE.md). Duane tests it.
+3. GitHub: when Duane approves staging ("Approved" or "looks good"), that approval also covers committing and pushing to GitHub. Commit and push right away, with no extra prompt. Then confirm to Duane in one line: "Pushed <repo> <branch> @ <short hash>". Use the hub's existing remote and branch. Where a hub uses a branch plus PR flow, push the branch and open or update the PR yourself with `gh`. Merge to main right away per "Merging to main" below.
+
+### Merging to main (locked, Duane 2026-11-28)
+- main = production truth. Production deploys only from main.
+- Feature work happens on a branch (e.g. the Handbook build); small fixes may commit straight to main after Duane approves staging.
+- Duane's staging approval ("Approved" / "looks good") is also the merge approval: push the branch, open/update the PR with gh, and merge to main right away, no extra prompt. Confirm in one line: "Merged <branch> → main @ <short hash>".
+- Only merge exactly what Duane tested on staging. If main moved since, rebase/merge main into the branch and re-stage before merging.
+- Before production: main clean and matching GitHub; tag each production release with its version (e.g. v1.4.2) for easy rollback.
+- Never force-push main; don't delete a branch until it's merged.
+
+4. Production: only after Duane separately approves it. Before deploying, automatically check that `git status` is clean and that local HEAD matches the pushed remote. If either check fails, push first or stop and tell Duane. Never deploy production code that isn't on GitHub. Always use `--only hosting:<target>`.
+5. Mac mini mirror: (placeholder, to be added later)
 
 ## Placeholder / Hint Text Consistency (standing rule, Duane, 2026-11-23 12:13 AM ET)
 - When editing placeholder or hint text in form fields, keep the example pattern already used in this hub or across hubs. Do not replace specific example names (such as "e.g. Mahonri Moriancumer") with generic text, or generic text with specific names, unless Duane explicitly asks.
