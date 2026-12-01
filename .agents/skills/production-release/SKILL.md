@@ -65,7 +65,7 @@ Once approved:
    ```bash
    cd /Users/dharris/Documents/0Church/Blackstone_Ward/zzWeb/BW_Youth && firebase deploy --only hosting:youth --project blackstoneward-b861c
    ```
-   **WARNING**: Never add `--public ../Website/public` (stale legacy folder, rolls production back) and never deploy without `--only hosting:youth`.
+   **WARNING**: Never add `--public ../Website/public` (stale legacy folder, rolls production back) and never deploy without `--only hosting:youth`. A Firebase predeploy hook (`scripts/ensure-youth-config.sh`) copies gitignored `public/js/config.js` into the deploy tree if it is missing; it never prints the file contents. Never commit `config.js`. Set `YOUTH_CONFIG_JS` to choose the source copy.
 2. Verify output confirms:
    - `✔ Deploy complete!`
    - Target is `youth-blackstoneward` (associated with `youth.blackstoneward.org`).

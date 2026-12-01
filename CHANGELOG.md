@@ -1,4 +1,10 @@
-> **Note**: The current app version is v7.19.17 (PRODUCTION 3:54:36 PM ET 2026-11-30 on youth.blackstoneward.org; also staged earlier today). Previous production was v7.19.15.
+> **Note**: The current app version is v7.19.18 (Code Complete 8:09+ PM ET 2026-11-30; not staged or deployed). Previous production is v7.19.17.
+
+## [2026-11-30] - v7.19.18 Favicon and config.js predeploy hook (LOCAL ONLY, Code Complete; not staged or deployed; production v7.19.17)
+- **CHU-28 item 1 (Duane t783u):** Add a Youth favicon so the homepage no longer 404s `/favicon.ico`. `public/favicon.ico` is generated from the existing `public/assets/ward-logo.png` (the same asset already used as the icon on `public/404.html`; no new artwork). Every public HTML page now has `<link rel="icon" href="/assets/ward-logo.png" type="image/png">`.
+- **CHU-28 item 7:** `scripts/ensure-youth-config.sh` plus a Firebase `predeploy` hook on the `staging` and `youth` hosting targets copies gitignored `public/js/config.js` into the deploy tree if it is missing. The script never prints the file contents and the file is not committed. Set `YOUTH_CONFIG_JS` to choose a source copy. Documented in `AGENTS.md` and `.agents/skills/production-release/SKILL.md`.
+- No firestore.rules or functions change.
+- **Global Version Sync** `v7.19.18` (`cfm-config.js`, templates, footers, `?v=`, CSS). Backup `zzWeb/.bw_youth_7.19.18_20261130/` (SHA256SUMS). Built in worktree `zzWeb/BW_Youth_wt_71918` from origin/main `8b94ef4`. Awaiting deployment approval.
 
 ## [2026-11-30] - v7.19.17 Teachers Quorum does not see Birthdays (PRODUCTION 3:54:36 PM ET on youth.blackstoneward.org; Duane t779u "push to live")
 - **Duane t777u ("Teachers should not see birthdays"):** `switchOrg()` in `public/admin/admin-app.js` no longer calls `birthdaysTab.classList.remove('hidden')` for the Teachers Quorum role. That line had undone `setupRBAC`, which already hid Birthdays. Birthdays now stays hidden for `window.currentUserRole === 'Teachers'` in both `setupRBAC` and `switchOrg`. Activities and Lessons stay visible; default tab is still Lessons. Admin and Priests are unchanged (including an Admin viewing the Teachers organization tab).

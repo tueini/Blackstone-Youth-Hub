@@ -17,6 +17,9 @@
         "**/*.log",
         "**/*.orig",
         "**/*~"
+      ],
+      "predeploy": [
+        "bash scripts/ensure-youth-config.sh"
       ]
     },
     {
@@ -33,6 +36,9 @@
         "**/*.log",
         "**/*.orig",
         "**/*~"
+      ],
+      "predeploy": [
+        "bash scripts/ensure-youth-config.sh"
       ]
     }
   ],
