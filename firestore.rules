@@ -1,4 +1,8 @@
 rules_version = '2';
+// DRAFT 2026-12-08 (Chuck, Bish 1.3.49 Stake Callings, Duane 2:27 PM ET) - NOT DEPLOYED. Base: live BW_Youth/firestore.rules (sha256 776fca08).
+// Adds only: stake_callings_meta/{id} and stake_callings_imports/{importId} (+ subcollections): read by cpUser() (the five General Bishopric
+// seats RC2-RC6, same as callings_meta / callings_imports); no client writes (the offline stake_callings_upload.py writes as admin).
+// Deploying this is a LIVE production change for every hub.
 // DRAFT 2026-11-29 (Chuck, Bish 1.3.32 clerk hand-off + basic password access) - NOT DEPLOYED. Base: live BW_Youth/firestore.rules (sha256 0519e459, ruleset 81bae340).
 // Changes: (1) cpUser() becomes a cheap seat check (no 14-format phone rebuild), so every Callings Planner write fits the 1000-expression limit for SMS sessions; it also accepts a personal-password
 // session (uid pw_<leaderId>, claim pw=1, minted by passkeyApi /password/login) for an active RC2-RC6 leader. (2) cpStrongUser() = same without the password branch; Comm contacts (callings_meta/comm_groups_v1) need it.
@@ -420,6 +424,20 @@ service cloud.firestore {
       allow write: if false;
     }
     match /callings_imports/{importId} {
+      allow read: if cpUser();
+      allow write: if false;
+      match /{sub=**} {
+        allow read: if cpUser();
+        allow write: if false;
+      }
+    }
+    // Bish 1.3.49 (DRAFT 2026-12-08): read-only STAKE callings snapshot + pointer, kept apart from the ward planner data.
+    // Same audience as the ward snapshot (cpUser); only the offline stake upload script (admin) writes.
+    match /stake_callings_meta/{id} {
+      allow read: if cpUser();
+      allow write: if false;
+    }
+    match /stake_callings_imports/{importId} {
       allow read: if cpUser();
       allow write: if false;
       match /{sub=**} {
