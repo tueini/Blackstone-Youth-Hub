@@ -3,7 +3,8 @@
         import { getFirestore, collection, getDocs, setDoc, doc, deleteDoc, getDoc, writeBatch, query, where, onSnapshot, orderBy, addDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
         import { getAuth, RecaptchaVerifier, signInWithPhoneNumber, signInWithCustomToken, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
         import { GOOGLE_API_KEY, GOOGLE_CLIENT_ID, GOOGLE_APP_ID } from "/js/config.js";
-        import { enrollCloudPasskey, loginWithCloudPasskey, PASSKEY_SIGNIN_REQUIRED_MSG } from "/js/passkey-client.js?v=7.19.18";
+        import { enrollCloudPasskey, loginWithCloudPasskey, PASSKEY_SIGNIN_REQUIRED_MSG } from "/js/passkey-client.js?v=7.19.19";
+        import { issueSsoTicket, redeemSsoTicket, markSsoSession, clearSsoSessionMark, ssoSessionEnded, revokeSsoTicket, clearLegacySsoCookie } from "/js/sso-client.js?v=7.19.19"; // v7.19.19 SSO tickets
 
         let ORGANIZATION_NAME = 'Combined';
         let isCombinedPage = ORGANIZATION_NAME.toLowerCase() === 'combined';
@@ -2707,19 +2708,9 @@ function setSharedSession(profile) {
         sessionStorage.setItem('wardAdminAuth', 'true');
         sessionStorage.setItem('wardLeaderProfile', JSON.stringify(profile));
     } catch (_) {}
-    try {
-        const payload = encodeURIComponent(JSON.stringify({
-            uid: profile.phoneNumber || profile.email || 'leader',
-            name: profile.displayName || 'Leader',
-            role: profile.role || 'admin',
-            ts: Date.now()
-        }));
-        const isWardDomain = window.location.hostname.endsWith('blackstoneward.org');
-        const domainPart = isWardDomain ? '; domain=.blackstoneward.org' : '';
-        document.cookie = `ward_auth_session=${payload}; path=/${domainPart}; max-age=604800; SameSite=Lax; Secure`;
-    } catch (e) {
-        console.warn("Shared cookie set error:", e);
-    }
+    // v7.19.19 (2026-12-09): the forgeable ward_auth_session JSON cookie is retired; SSO uses the opaque ticket (sso-client.js).
+    clearLegacySsoCookie();
+    try { sessionStorage.removeItem('wardAdminSso'); } catch (_) {} // a sign-in in this tab is not SSO (the SSO path sets it again)
 }
 
 function getSharedSession() {
@@ -2729,25 +2720,7 @@ function getSharedSession() {
             if (p) return p;
         }
     } catch (_) {}
-
-    try {
-        const match = document.cookie.match(/(?:^|;\s*)ward_auth_session=([^;]+)/);
-        if (match && match[1]) {
-            const parsed = JSON.parse(decodeURIComponent(match[1]));
-            if (parsed && parsed.name) {
-                const profile = {
-                    displayName: parsed.name,
-                    role: parsed.role || 'admin',
-                    phoneNumber: parsed.uid || ''
-                };
-                sessionStorage.setItem('wardAdminAuth', 'true');
-                sessionStorage.setItem('wardLeaderProfile', JSON.stringify(profile));
-                return profile;
-            }
-        }
-    } catch (e) {
-        console.warn("Shared cookie read error:", e);
-    }
+    // v7.19.19 (2026-12-09): the shared JSON cookie is no longer read (it was unsigned, so anyone could edit its name and role).
     return null;
 }
 
@@ -3125,6 +3098,8 @@ async function handlePasswordLogin(e) {
 
 async function handleLogout() {
     clearSharedSession();
+    revokeSsoTicket(); // v7.19.19: signing out on any hub revokes the SSO ticket
+    try { sessionStorage.removeItem('wardAdminSso'); } catch (_) {}
     currentLeaderProfile = null;
     try {
         await signOut(auth);
@@ -3181,6 +3156,7 @@ async function completeCloudPasskeyLogin(result) {
     }
     if (result?.customToken) {
         await signInWithCustomToken(auth, result.customToken);
+        issueSsoTicket(auth); // v7.19.19: a Touch ID sign-in starts SSO (opaque ticket only)
     }
     setSharedSession(profile);
     markPasskeyEnrolledLocally(profile);
@@ -3515,6 +3491,36 @@ function initLoginEventListeners() {
     }
 }
 
+// v7.19.19 (Duane 2026-12-09, SSO tickets): with no Youth session in this tab, trade the shared SSO ticket (made by a Touch ID
+// sign-in on any hub) for a Firebase sign-in as the same leader. The server reads the role from ward_leaders and the usual
+// Youth role check applies, so a Bishop's or counselor's admin/bishopric record lands as Admin (all orgs, Lessons and
+// Birthdays), and Birthdays data loads because this is a custom-token leader session under the rules. The old JSON cookie
+// is never read. A Youth session that came from SSO ends when the ticket is revoked or replaced.
+async function trySsoSignIn() {
+    try {
+        if (typeof auth.authStateReady === 'function') await auth.authStateReady();
+        if (getSharedSession()) {
+            if (sessionStorage.getItem('wardAdminSso') !== 'true' || !(await ssoSessionEnded(auth.currentUser))) return;
+            clearSharedSession();
+            clearSsoSessionMark();
+            sessionStorage.removeItem('wardAdminSso');
+            currentLeaderProfile = null;
+            try { await signOut(auth); } catch (_) {}
+            checkAuth();
+        }
+        const res = await redeemSsoTicket();
+        if (!res || getSharedSession()) return;
+        if (!isAuthorizedYouthHubProfile(res.profile)) return; // not a Youth Hub role: stay signed out here
+        await signInWithCustomToken(auth, res.customToken);
+        await markSsoSession(auth.currentUser && auth.currentUser.uid, res.ticket);
+        setSharedSession(res.profile);
+        sessionStorage.setItem('wardAdminSso', 'true');
+        checkAuth();
+    } catch (e) {
+        console.info('SSO sign-in skipped:', (e && (e.code || e.name)) || 'error');
+    }
+}
+
 // Auto-sync Firebase Auth state
 onAuthStateChanged(auth, (user) => {
     if (user && !getSharedSession()) {
@@ -3556,6 +3562,7 @@ onAuthStateChanged(auth, (user) => {
 initLoginLeaderLookup();
 initLoginEventListeners();
 checkAuth();
+trySsoSignIn(); // v7.19.19
 
 
 // 2026-11-20: Bishopric Hub-style sign-in tabs (Phone Text (SMS) | Password Sign-In).
